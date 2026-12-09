@@ -10,6 +10,7 @@ dependencies = [
     "numpy>=1.26",
     "PyYAML>=6.0",
     "scikit-learn>=1.4",
+    "scipy",
     "shapely>=2.0",
 ]
 

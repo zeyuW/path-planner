@@ -2,7 +2,6 @@
 from __future__ import annotations
 import heapq
 import math
-import time
 import numpy as np
 from sklearn.cluster import DBSCAN
 from shapely.geometry import Polygon as ShapelyPolygon, Point
@@ -58,7 +57,6 @@ class ViewpointPlanner:
             viewpoints.extend(new_views)
             remaining = self._remaining_mask(rectangles, new_views, triangles, normals)
             triangles, normals = triangles[remaining], normals[remaining]
-            print(f'第 {iterations} 轮生成 {len(new_views)} 个视点，剩余 {len(triangles)} 个面片')
             if not len(triangles):
                 reason = 'covered'
                 break
@@ -235,10 +233,6 @@ def find_optimal_rectangles(area, original_area, rect_width, rect_height, scale_
     scaled_width = rect_width * scale_factor
     scaled_height = rect_height * scale_factor
 
-    print("=" * 50)
-    print(f"开始矩形覆盖")
-    print("=" * 50)
-
     candidate_points = get_candidate_points(original_area, grid_size=grid_size)
     print(f"基于原始边界生成 {len(candidate_points)} 个候选点")
 
@@ -285,7 +279,6 @@ def find_optimal_rectangles(area, original_area, rect_width, rect_height, scale_
 
             remaining_area = remaining_area.difference(best_scaled_rect)
         else:
-            print(f"迭代 {iteration}: 未找到合适的矩形")
             break
 
     if area.area > 0:
@@ -347,12 +340,7 @@ def generate_rectangles_for_clusters(triangles, rect_width, rect_height, scale_f
 
     eps = eps_factor
 
-    print("=" * 50)
-    print(f"开始矩形生成 ")
-    print("=" * 50)
-
     if not triangles:
-        print("没有三角形需要处理")
         return []
 
     centers = [triangle_center(tri) for tri in triangles]
@@ -374,12 +362,7 @@ def generate_rectangles_for_clusters(triangles, rect_width, rect_height, scale_f
 
     valid_clusters = {k: v for k, v in clusters.items() if k != -1}
 
-    if not valid_clusters:
-        print("没有形成有效的簇，无法生成矩形")
-        return []
-
     rectangles = []
-    start_time = time.time()
 
     for label, indices in valid_clusters.items():
 
@@ -401,10 +384,6 @@ def generate_rectangles_for_clusters(triangles, rect_width, rect_height, scale_f
             'coverage': coverage,
             'cluster_size': len(cluster_tris)
         })
-
-    elapsed_time = time.time() - start_time
-    print(f"矩形生成完成，耗时: {elapsed_time:.2f}秒")
-    print(f"总共生成矩形: {len(rectangles)}")
 
     return rectangles
 

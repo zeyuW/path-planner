@@ -110,7 +110,6 @@ def _run(config: dict, args, step_file: Path, run_dir: Path) -> int:
             result = ViewpointPlanner(config['viewpoint']).plan(surface)
             export_planning_result(result, viewpoint_dir)
         export_viewpoint_visualization(surface, result.viewpoints, viewpoint_dir / 'VP_visualization.obj')
-        print(f'覆盖率 {result.coverage_rate:.2%}，停止原因 {result.stop_reason}')
         if not result.viewpoints:
             print('没有生成有效视点')
             return 1
@@ -120,7 +119,7 @@ def _run(config: dict, args, step_file: Path, run_dir: Path) -> int:
         return 1
 
     print("\n" + "=" * 60)
-    print("视点规划完成！")
+    print(f'视点规划完成，共生成 {len(result.viewpoints)} 个视点，覆盖率 {result.coverage_rate:.2%}。')
     print(f"局部坐标系视点: {viewpoint_file}")
     print(f"视点预览: {viewpoint_dir / 'VP_visualization.obj'}")
     try:

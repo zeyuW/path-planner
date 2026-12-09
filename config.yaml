@@ -67,7 +67,7 @@ viewpoint:
   dbscan_min_samples: 50
 
   # 补点循环最大轮数。调大：补点更充分，但更慢。
-  max_refinement_cycles: 1
+  max_refinement_cycles: 5
 
 # ---------- 路径规划：视点排序 ----------
 path_planning:
