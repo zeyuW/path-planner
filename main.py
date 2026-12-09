@@ -9,8 +9,10 @@ extraction、viewpoints、path 三个目录，运行日志为该目录下的 run
 from pathlib import Path
 import argparse
 import sys
-from contextlib import redirect_stdout, redirect_stderr
+from contextlib import contextmanager, redirect_stdout, redirect_stderr
 from datetime import datetime
+from threading import Event, Thread
+from time import monotonic
 
 import yaml
 
@@ -65,13 +67,34 @@ def load_config(config_path: Path = PROJECT_DIR / "config.yaml") -> dict:
     return config
 
 
+@contextmanager
+def _progress(stage: str):
+    print(f"{stage}…", flush=True)
+    started = monotonic()
+    finished = Event()
+
+    def show_elapsed():
+        while not finished.wait(10):
+            sys.stdout.write(f"{stage}，本阶段已用时 {monotonic() - started:.0f} 秒。\n")
+            sys.stdout.flush()
+
+    reporter = Thread(target=show_elapsed, daemon=True)
+    reporter.start()
+    try:
+        yield
+    finally:
+        finished.set()
+        reporter.join()
+
+
 def _run(config: dict, args, step_file: Path, run_dir: Path) -> int:
     extraction_dir = run_dir / "extraction"
     viewpoint_dir = run_dir / "viewpoints"
     path_dir = run_dir / "path"
 
     try:
-        surface = prepare_surface(step_file, config['step_preprocessing'])
+        with _progress("正在导入 STEP 并提取待测面"):
+            surface = prepare_surface(step_file, config['step_preprocessing'])
         export_surface(surface, extraction_dir=extraction_dir)
         preview_surface(surface, extraction_dir / 'target_surface_preview.png')
     except Exception as exc:
@@ -83,8 +106,9 @@ def _run(config: dict, args, step_file: Path, run_dir: Path) -> int:
         return 0
 
     try:
-        result = ViewpointPlanner(config['viewpoint']).plan(surface)
-        export_planning_result(result, viewpoint_dir)
+        with _progress("正在生成测量视点并检查覆盖"):
+            result = ViewpointPlanner(config['viewpoint']).plan(surface)
+            export_planning_result(result, viewpoint_dir)
         export_viewpoint_visualization(surface, result.viewpoints, viewpoint_dir / 'VP_visualization.obj')
         print(f'覆盖率 {result.coverage_rate:.2%}，停止原因 {result.stop_reason}')
         if not result.viewpoints:
@@ -100,8 +124,10 @@ def _run(config: dict, args, step_file: Path, run_dir: Path) -> int:
     print(f"局部坐标系视点: {viewpoint_file}")
     print(f"视点预览: {viewpoint_dir / 'VP_visualization.obj'}")
     try:
-        if not plan_path(config['path_planning'], viewpoint_file, surface.local_to_world, path_dir):
-            return 1
+        with _progress("正在计算视点访问顺序并保存路径"):
+            if not plan_path(config['path_planning'], viewpoint_file, surface.local_to_world,
+                             path_dir, boundary=surface.boundary):
+                return 1
     except Exception as exc:
         print(f"路径规划失败: {exc}")
         return 1
@@ -118,12 +144,11 @@ def main() -> int:
     parser.add_argument('--extract-only', action='store_true', help='只提取目标表面并输出预览')
     args = parser.parse_args()
 
-    # 确保输入目录存在，用户拿到 exe 后直接往 data/input 放 STEP 文件即可。
-    INPUT_DIR.mkdir(parents=True, exist_ok=True)
+    # 发布版首次运行时创建零件文件目录。
+    (INPUT_DIR / "cad").mkdir(parents=True, exist_ok=True)
 
     step_file = args.step
     if step_file is None:
-        # 双击运行时交互式输入路径，不再默认读取 data/input/Part.STEP。
         try:
             answer = input("请输入 STEP 文件路径（直接回车退出）: ").strip().strip('"')
         except EOFError:
@@ -146,10 +171,11 @@ def main() -> int:
     log_file = run_dir / "run.log"
     with log_file.open("w", encoding="utf-8") as stream:
         stream.write(f"Path Planner run {datetime.now().isoformat(timespec='seconds')}\n")
-        stream.write(f"输入 STEP: {step_file}\n")
         tee_out = _Tee(sys.stdout, stream)
         tee_err = _Tee(sys.stderr, stream)
         with redirect_stdout(tee_out), redirect_stderr(tee_err):
+            print(f"输入 STEP: {step_file.resolve()}", flush=True)
+            print(f"本次输出目录: {run_dir}", flush=True)
             return _run(config, args, step_file, run_dir)
 
 

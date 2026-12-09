@@ -264,6 +264,7 @@ def prepare_surface(step_file: str | Path, config: dict) -> SurfaceModel:
     if reader.ReadFile(str(step_file)) != IFSelect_RetDone:
         raise ValueError(f'STEP 文件读取失败: {step_file}')
     reader.SetSystemLengthUnit(1.0)
+    print('STEP 文件已读入，正在转换模型几何。大文件在此步骤可能需要数十秒。', flush=True)
     reader.TransferRoots()
     shape = reader.OneShape()
     if shape.IsNull():

@@ -8,8 +8,9 @@ import os
 import numpy as np
 import math
 import random
-import matplotlib.pyplot as plt
 from collections import defaultdict
+
+from .visualization import visualize_path
 
 
 def load_transform_matrix(matrix_file) -> np.ndarray:
@@ -271,33 +272,7 @@ def save_path_txt(overall_path, points, output_path) -> None:
         for idx in overall_path:
             f.write(points[idx]['full_line'] + '\n')
 
-def visualize_path(overall_path, points, vis_config, png_path) -> None:
-    """可视化路径，保存为PNG"""
-    route_points = []
-    route_indices = []
-    for idx in overall_path:
-        route_points.append([points[idx]['x'], points[idx]['y']])
-        route_indices.append(points[idx]['index'])
-    route_points = np.array(route_points)
-
-    plt.figure(figsize=vis_config['figsize'])
-    plt.plot(route_points[:, 0], route_points[:, 1], 'r-', linewidth=vis_config['linewidth'], alpha=0.8, label='Path')
-    all_x = [p['x'] for p in points]
-    all_y = [p['y'] for p in points]
-    plt.scatter(all_x, all_y, c='blue', s=vis_config['point_size'], alpha=0.8, label='View Points')
-    plt.scatter(route_points[0, 0], route_points[0, 1], c='green', s=200, marker=vis_config['start_marker'], label='Start')
-    plt.scatter(route_points[-1, 0], route_points[-1, 1], c='red', s=200, marker=vis_config['end_marker'], label='End')
-
-    plt.xlabel('X (mm)', fontsize=12)
-    plt.ylabel('Y (mm)', fontsize=12)
-    plt.legend()
-    plt.axis('equal')
-    plt.grid(True, alpha=0.3)
-    plt.tight_layout()
-    plt.savefig(png_path, dpi=vis_config['dpi'], bbox_inches='tight')
-    print(f"Visualization saved to {png_path}")
-
-def plan_path(config, viewpoint_file, matrix, output_dir) -> bool:
+def plan_path(config, viewpoint_file, matrix, output_dir, boundary=None) -> bool:
     """生成分组访问顺序，保存局部路径、预览和坐标转换后的路径。"""
     print("开始路径规划")
     input_file = viewpoint_file
@@ -326,13 +301,12 @@ def plan_path(config, viewpoint_file, matrix, output_dir) -> bool:
         return False
     print(f"共加载 {len(points)} 个视点")
 
-    print("计算主方向并分组...")
+    print("正在对视点分组…")
     if len(points) == 1:
-        grouped_indices, start_idx, end_idx, direction = [[0]], 0, 0, np.array([1., 0.])
+        grouped_indices, start_idx, end_idx = [[0]], 0, 0
     else:
-        grouped_indices, start_idx, end_idx, direction = compute_direction_and_groups(points, group_step)
+        grouped_indices, start_idx, end_idx, _ = compute_direction_and_groups(points, group_step)
     print(f"分组数: {len(grouped_indices)}")
-    print(f"主方向: {direction}")
 
     algo_config = {
         'ant_count': ant_count,
@@ -364,6 +338,7 @@ def plan_path(config, viewpoint_file, matrix, output_dir) -> bool:
             'linewidth': visual_config['line_width'],
         },
         output_png,
+        boundary=boundary,
     )
 
     print("转换到世界坐标系...")

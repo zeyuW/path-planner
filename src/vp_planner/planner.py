@@ -103,33 +103,38 @@ class ViewpointPlanner:
 
     def _remaining_mask(self, rectangles: list[dict], viewpoints: list[Viewpoint], triangles: np.ndarray, normals: np.ndarray) -> np.ndarray:
         remaining = np.ones(len(triangles), dtype=bool)
-        cos_threshold = np.cos(np.radians(self.config['visibility_angle_threshold_deg']))
-        distance = self.config['viewpoint_offset_mm']
-        # 保留原有效深度范围，视场比例使用实际配置的工作距离。
-        far_distance = 555.0
         for view in viewpoints:
             rectangle = rectangles[view.rectangle_id]
-            center = np.asarray(rectangle['center'])
-            corners = np.asarray(rectangle['rect'].exterior.coords)[:4]
-            rays = np.column_stack(((corners - center) * far_distance / distance,
-                                    np.full(4, far_distance)))
-            rotation = rotation_matrix_from_vectors(np.array([0., 0., 1.]), view.direction)
-            rays = rays @ rotation.T
-            planes = np.cross(rays, np.roll(rays, -1, axis=0))
-            planes /= np.linalg.norm(planes, axis=1)[:, None]
-            planes[(planes @ view.direction) < 0] *= -1
-            indices = np.flatnonzero(remaining)
-            offsets = triangles[indices] - view.position
-            height = offsets @ view.direction
-            inside_depth = ((height >= 45) & (height <= far_distance)).all(axis=1)
-            indices, offsets = indices[inside_depth], offsets[inside_depth]
-            inside = (np.einsum('tvi,pi->tvp', offsets, planes) >= 0).all(axis=(1, 2))
-            indices, offsets = indices[inside], offsets[inside]
-            lengths = np.linalg.norm(offsets, axis=2)
-            dot = np.einsum('tvi,ti->tv', offsets, normals[indices])
-            angle_ok = ((lengths > 0) & (dot < cos_threshold * lengths)).all(axis=1)
-            remaining[indices[angle_ok]] = False
+            corners = np.asarray(rectangle['rect'].exterior.coords)[:4] - rectangle['center']
+            visible = visible_face_indices(view, corners, self.config, triangles, normals,
+                                           np.flatnonzero(remaining))
+            remaining[visible] = False
         return remaining
+
+
+def visible_face_indices(view, corners, config, triangles, normals, indices):
+    """单视点的完整可见面片；corners 为名义距离处已按绕轴角旋转的四角。"""
+    distance = config['viewpoint_offset_mm']
+    far_distance = config.get('max_depth_mm', 555.0)
+    near_distance = config.get('min_depth_mm', 45.0)
+    cos_threshold = np.cos(np.radians(config['visibility_angle_threshold_deg']))
+    rays = np.column_stack((corners * far_distance / distance,
+                            np.full(4, far_distance)))
+    rotation = rotation_matrix_from_vectors(np.array([0., 0., 1.]), view.direction)
+    rays = rays @ rotation.T
+    planes = np.cross(rays, np.roll(rays, -1, axis=0))
+    planes /= np.linalg.norm(planes, axis=1)[:, None]
+    planes[(planes @ view.direction) < 0] *= -1
+    offsets = triangles[indices] - view.position
+    height = offsets @ view.direction
+    inside_depth = ((height >= near_distance) & (height <= far_distance)).all(axis=1)
+    indices, offsets = indices[inside_depth], offsets[inside_depth]
+    inside = (np.einsum('tvi,pi->tvp', offsets, planes) >= 0).all(axis=(1, 2))
+    indices, offsets = indices[inside], offsets[inside]
+    lengths = np.linalg.norm(offsets, axis=2)
+    dot = np.einsum('tvi,ti->tv', offsets, normals[indices])
+    angle_ok = ((lengths > 0) & (dot < cos_threshold * lengths)).all(axis=1)
+    return indices[angle_ok]
 
 
 def create_rotated_rectangle(center_x, center_y, width, height, angle_degrees) -> ShapelyPolygon:

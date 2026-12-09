@@ -38,19 +38,19 @@ viewpoint:
   scale_factor: 0.9
 
   # 视点阶段的外扩量（mm）。STEP 前处理已外扩过边界，这里保持 0 避免重复外扩。
-  boundary_expansion_mm: 0
+  boundary_expansion_mm: 10
 
   # 矩形候选旋转角度步长（度）。调小：角度更密、覆盖更精细，但更慢。
-  angle_step_deg: 45
+  angle_step_deg: 160
 
   # 贪心铺矩形的最大迭代次数。调大：可能铺得更满，但更慢。
   max_cover_iterations: 500
 
   # 生成矩形候选中心点的网格间距（mm）。调小：候选点更密、更精细、更慢。
-  candidate_grid_size_mm: 250
+  candidate_grid_size_mm: 130
 
   # 一个矩形内至少包含多少个三角面片才生成视点。调大：过滤掉更多小矩形。
-  triangle_threshold: 30
+  triangle_threshold: 1
 
   # 相机工作距离（mm）：视点沿表面法向偏移这个距离放置。
   viewpoint_offset_mm: 300
@@ -67,13 +67,13 @@ viewpoint:
   dbscan_min_samples: 50
 
   # 补点循环最大轮数。调大：补点更充分，但更慢。
-  max_refinement_cycles: 5
+  max_refinement_cycles: 1
 
 # ---------- 路径规划：视点排序 ----------
 path_planning:
   # 沿主轴的视点分组间距（mm）。视点投影到主轴后按这个间距分组，组内再用蚁群排序。
   # 调小：分组更多、每组更小。
-  group_step_mm: 500
+  group_step_mm: 300
 
   # 组内蚁群算法（固定起点和终点，求最短遍历顺序）
   ant_colony:
@@ -87,9 +87,9 @@ path_planning:
 
   # 路径图参数
   visualization:
-    figure_size: [12, 10]    # 图片尺寸（宽, 高），单位英寸
+    figure_size: [12, 5.2]   # 图片尺寸（宽, 高），单位英寸
     dpi: 300                 # 图片分辨率
-    point_size: 100          # 视点散点大小
+    point_size: 12           # 视点散点大小（平方磅）
     start_marker: "*"        # 起点标记（matplotlib marker 样式）
     end_marker: s            # 终点标记
-    line_width: 3            # 路径连线宽度
+    line_width: 1            # 路径连线宽度（磅）

@@ -17,3 +17,9 @@ data/
 out/
 .tmp/
 .build_backup/
+
+# 暂留本地的实验包及其专用测试
+/src/actor_critic/
+/src/MeshNav3D-main/
+/src/region_vp/
+/tests/test_region_vp.py
